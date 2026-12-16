@@ -1,3 +1,7 @@
+> **Antiagy fork:** everything below is the history of the upstream **AntiGem** project, kept for reference and
+> required by its licence. Antiagy's own release notes live in [`version.json`](version.json) and on
+> [Releases](https://github.com/sufiyan-sabeel/Antiagy/releases); Antiagy starts its own version line at 1.0.0.
+
 # AntiGem changelog
 
 Every change in every AntiGem release, newest first: the stable releases and the betas before them (marked *beta*).

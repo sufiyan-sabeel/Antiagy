@@ -17,11 +17,11 @@ open class TermuxSystemReceiver : BroadcastReceiver() {
         val action = intent?.action ?: return
 
         when {
-            action.endsWith(".app.request_storage_permissions") || action == "ai.antigem.app.request_storage_permissions" -> {
+            action.endsWith(".app.request_storage_permissions") || action == "ai.antiagy.app.request_storage_permissions" -> {
                 handleStorageSetup(context)
             }
-            action.endsWith(".app.reload_style") || action == "ai.antigem.app.reload_style" -> {
-                val reloadTarget = intent.getStringExtra(action) ?: intent.getStringExtra("ai.antigem.app.reload_style")
+            action.endsWith(".app.reload_style") || action == "ai.antiagy.app.reload_style" -> {
+                val reloadTarget = intent.getStringExtra(action) ?: intent.getStringExtra("ai.antiagy.app.reload_style")
                 if (reloadTarget == "storage") {
                     handleStorageSetup(context)
                 } else {

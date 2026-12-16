@@ -1,0 +1,279 @@
+# Builds the three Antiagy APKs (arm64, armv7, universal), verifies what each one actually
+# packages, and publishes them to a GitHub Release when a v* tag is pushed.
+#
+# Setup in this repository before the first release:
+#   Settings → Secrets and variables → Actions → New repository secret
+#     ANTIAGY_KEYSTORE_BASE64   base64 of your release.jks   (base64 -w0 app/release.jks)
+#     ANTIAGY_STORE_PASSWORD    the keystore password
+#     ANTIAGY_KEY_ALIAS         the key alias
+#     ANTIAGY_KEY_PASSWORD      the key password
+#   Without them the workflow still builds and uploads debug APKs as artifacts, but it does
+#   not publish a release: an unsigned APK cannot be installed over a signed one.
+#
+# Signing keys are never committed: the keystore is written from the secret for the build and
+# deleted with the runner.
+name: Build APKs
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANTIAGY_KEYSTORE_BASE64: ${{ secrets.ANTIAGY_KEYSTORE_BASE64 }}
+  ANTIAGY_STORE_PASSWORD: ${{ secrets.ANTIAGY_STORE_PASSWORD }}
+  ANTIAGY_KEY_ALIAS: ${{ secrets.ANTIAGY_KEY_ALIAS }}
+  ANTIAGY_KEY_PASSWORD: ${{ secrets.ANTIAGY_KEY_PASSWORD }}
+
+jobs:
+  # ---------------------------------------------------------------------------------------
+  build:
+    name: APK ${{ matrix.abi }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64, armv7, universal]
+    steps:
+      - name: Check out the source (with the Termux submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Go (the IDE bridge and the Network Interceptor engine)
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.12"
+          cache-dependency-path: |
+            agy_ide_bridge/go.sum
+            netcap/go.sum
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install the SDK packages this build pins
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null || true
+          # The NDK version is pinned in gradle/libs.versions.toml (the Termux terminal's native libraries).
+          sdkmanager --install "ndk;27.1.12297006" "platform-tools" > /dev/null
+          # compileSdk is pinned in app/build.gradle.kts; install whichever revision of it is published.
+          for pkg in "platforms;android-37" "platforms;android-37.1"; do
+            sdkmanager --install "$pkg" > /dev/null 2>&1 && echo "installed $pkg" || true
+          done
+          sdkmanager --list_installed | sed -n '1,40p'
+
+      - name: Restore the release keystore
+        if: env.ANTIAGY_KEYSTORE_BASE64 != ''
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANTIAGY_KEYSTORE_BASE64" | base64 --decode > app/release.jks
+          echo "ANTIAGY_KEYSTORE_FILE=$PWD/app/release.jks" >> "$GITHUB_ENV"
+          echo "release signing: on"
+
+      - name: Pin the Network Interceptor engine (armv7 downloads it instead of bundling it)
+        if: matrix.abi == 'armv7'
+        run: bash scripts/netcap_release/netcap_release.sh pin
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          args=(--"${{ matrix.abi }}")
+          if [ -n "${ANTIAGY_KEYSTORE_FILE:-}" ]; then args+=(--release); else args+=(--debug); fi
+          # arm64 and universal build the engine from netcap/ (no download, no pinned hash needed)
+          if [ "${{ matrix.abi }}" != "armv7" ]; then args+=(--netcap=bundle); fi
+          bash scripts/build_all_apks.sh "${args[@]}"
+
+      - name: Verify the packaged ABIs and runtime assets
+        run: |
+          set -euo pipefail
+          report="$GITHUB_STEP_SUMMARY"
+          echo "## ABI verification — ${{ matrix.abi }}" >> "$report"
+          echo "" >> "$report"
+          for apk in output/*.apk; do
+            python3 scripts/abi_report.py "$apk" "${{ matrix.abi }}" --md "$report"
+          done
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd output
+          for apk in *.apk; do sha256sum "$apk" > "$apk.sha256"; done
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload the APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: antiagy-${{ matrix.abi }}
+          path: |
+            output/*.apk
+            output/*.sha256
+            output/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------------------
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the source (with the Termux submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.12"
+          cache-dependency-path: agy_ide_bridge/go.sum
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install the SDK packages this build pins
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "ndk;27.1.12297006" "platform-tools" > /dev/null
+          for pkg in "platforms;android-37" "platforms;android-37.1"; do
+            sdkmanager --install "$pkg" > /dev/null 2>&1 || true
+          done
+
+      - name: Run the Kotlin unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Run the Go bridge tests
+        working-directory: agy_ide_bridge
+        run: go test ./...
+
+      - name: Upload the test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            app/build/reports/tests/**
+            app/build/test-results/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------------------
+  release:
+    name: Publish the GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download the built APKs
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect the release files
+        id: collect
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          find artifacts -name '*.apk' -exec cp {} release/ \;
+          ls -l release
+          if ls release/*-unsigned.apk >/dev/null 2>&1; then
+            echo "::error::The APKs are unsigned. Add the four ANTIAGY_* signing secrets (see the top of this workflow) and re-run, so the release can be installed over the previous one."
+            exit 1
+          fi
+          cd release
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cp "$GITHUB_WORKSPACE/version.json" version.json
+          {
+            echo "count=$(ls *.apk | wc -l)"
+            echo "sha256sums<<EOF"
+            cat SHA256SUMS.txt
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          version=$(python3 scripts/release_version.py name version.json)
+          channel=$(python3 scripts/release_version.py channel version.json)
+          {
+            echo "Antiagy **v${version}** (${channel})"
+            echo
+            echo "Created by Umaiz Sufyan."
+            echo
+            echo "### What is in this release"
+            echo
+            python3 scripts/release_version.py changelog version.json
+            echo
+            echo "### Which APK to install"
+            echo
+            echo "| File | CPU | What you get |"
+            echo "|---|---|---|"
+            echo "| \`Antiagy-v${version}-arm64.apk\` | 64-bit ARM (\`arm64-v8a\`) | The complete app: the local Linux environment, the on-device bridge and every agent, offline |"
+            echo "| \`Antiagy-v${version}-universal.apk\` | 64-bit and 32-bit ARM | The same app for both ARM CPUs in one file; Android picks the right libraries |"
+            echo "| \`Antiagy-v${version}-armv7.apk\` | 32-bit ARM (\`armeabi-v7a\`) | **Server mode only.** The local Linux environment needs a 64-bit CPU, so this build drives an agent running on a PC or server |"
+            echo
+            echo "Install the \`arm64\` APK unless your phone is 32-bit only. The three APKs share one package name and"
+            echo "signing key, so they replace each other without losing your projects and chats."
+            echo
+            echo "### Checksums (SHA-256)"
+            echo
+            echo '```'
+            cat release/SHA256SUMS.txt
+            echo '```'
+            echo
+            echo "### Attribution"
+            echo
+            echo "Antiagy is an independent fork of the open-source [AntiGem](https://github.com/antigem/antigem)"
+            echo "project, which is licensed under the GNU General Public License v3.0. Antiagy keeps that licence and"
+            echo "the original notices. It is not affiliated with AntiGem or with any AI provider."
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 scripts/release_version.py name version.json)
+          gh release create "v${version}" \
+            --title "Antiagy v${version}" \
+            --notes-file release-notes.md \
+            --verify-tag \
+            release/*.apk release/SHA256SUMS.txt release/version.json

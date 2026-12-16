@@ -658,8 +658,14 @@ object LocalEnvironmentManager {
         return header + "\n" + body + "\n"
     }
 
-    /** A 32-bit-only phone (no 64-bit ABI): the local Linux environment cannot run on it. */
-    fun isUnsupported32BitDevice(): Boolean = Build.SUPPORTED_64_BIT_ABIS.isNullOrEmpty()
+    /**
+     * The local Linux environment cannot run here: a 32-bit-only phone (no 64-bit ABI), or the armv7 build of the app
+     * (`-Pabi=armv7`), which ships no 64-bit glibc, no bridge and only armeabi-v7a native libraries. Such a build is
+     * server mode only: the agent runs on a PC or a server the app connects to. Onboarding, the Linux setup page and
+     * the chat screen read this to say so instead of offering a setup that cannot work.
+     */
+    fun isUnsupported32BitDevice(): Boolean =
+        Build.SUPPORTED_64_BIT_ABIS.isNullOrEmpty() || ai.antigem.BuildConfig.TARGET_ABI == "armv7"
 
     /** The bundled glibc's loader, for the CPU this APK was built for (Gradle `-Pabi`, see app/build.gradle.kts). */
     val GLIBC_LOADER: String =

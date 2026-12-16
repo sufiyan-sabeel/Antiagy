@@ -522,7 +522,7 @@ object VScreen {
         return moveTask(task.taskId, id)
     }
 
-    /** Apps of AntiGem itself never go onto the virtual screen. */
-    fun isOwnPackage(pkg: String?): Boolean = pkg != null && (pkg.startsWith("ai.antigem") || pkg.startsWith("ai.antidev") ||
+    /** Apps of Antiagy itself never go onto the virtual screen. */
+    fun isOwnPackage(pkg: String?): Boolean = pkg != null && (pkg.startsWith("ai.antiagy") || pkg.startsWith("io.antiagy") ||
         (::appContext.isInitialized && pkg.startsWith(appContext.packageName)))
 }

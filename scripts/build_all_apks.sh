@@ -1,12 +1,20 @@
 #!/usr/bin/env bash
+# -----------------------------------------------------------------------------
+# Antiagy APK build & output packager
+#
+#   ./scripts/build_all_apks.sh --arm64   [--release]   the complete app (default)
+#   ./scripts/build_all_apks.sh --armv7   [--release]   server-mode-only 32-bit build
+#   ./scripts/build_all_apks.sh --universal [--release] both ARM ABIs in one APK
+#   ./scripts/build_all_apks.sh --x86_64  [--release]   emulators / Intel Chromebooks
+#
+#   --chroot        arm64 build with the Ubuntu chroot's Linux bridge (-Pchroot=true)
+#   --netcap=MODE   bundle | download (default: whatever the build type does)
+#
+# Output goes to output/:  Antiagy-v<version>-<abi>.apk  (release)
+#                          Antiagy-v<version>-<abi>-debug.apk  (debug)
+# The version comes from version.json (the newer of its stable release and its beta).
+# -----------------------------------------------------------------------------
 set -euo pipefail
-
-# -----------------------------------------------------------------------------
-# AntiGem APK Build & Output Packager
-# Builds the app (ai.antigem). --x86_64 builds the x86_64 APK instead of the arm64 one (gradle -Pabi=x86_64);
-# --chroot builds the arm64 APK with the Ubuntu chroot's Linux bridge (gradle -Pchroot=true). The normal arm64 release
-# leaves that bridge out; the x86_64 APK always has it. Debug builds have it unless gradle -Pchroot=false.
-# -----------------------------------------------------------------------------
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -15,61 +23,81 @@ OUTPUT_DIR="${ROOT_DIR}/output"
 MODE="debug"
 ABI="arm64"
 CHROOT=""
+NETCAP=""
+
 for arg in "$@"; do
     case "$arg" in
-        --release|-r) MODE="release" ;;
-        --x86_64) ABI="x86_64" ;;
-        --chroot) CHROOT="true" ;;
+        --release|-r)   MODE="release" ;;
+        --debug|-d)     MODE="debug" ;;
+        --arm64)        ABI="arm64" ;;
+        --armv7)        ABI="armv7" ;;
+        --universal)    ABI="universal" ;;
+        --x86_64)       ABI="x86_64" ;;
+        --chroot)       CHROOT="true" ;;
+        --netcap=*)     NETCAP="${arg#--netcap=}" ;;
+        -h|--help)      sed -n '2,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        *) echo "unknown argument: $arg (see --help)" >&2; exit 2 ;;
     esac
 done
-# file names: the arm64 build has none of these suffixes (the in-app updater asks for the name of its own build)
-SUFFIX=""
-ARCHIVE="antiGem"
-BRIDGE_ARCH="arm64"
+
+case "${ABI}" in
+    arm64)     ARCHIVE="antiagy-arm64" ;;
+    armv7)     ARCHIVE="antiagy-armv7" ;;
+    universal) ARCHIVE="antiagy-universal" ;;
+    x86_64)    ARCHIVE="antiagy-x86_64" ;;
+esac
+
 GRADLE_ARGS=(-Pabi="${ABI}")
-if [[ "${ABI}" == "x86_64" ]]; then
-    SUFFIX="-x86_64"
-    ARCHIVE="antiGem-x86_64"
-    BRIDGE_ARCH="amd64"
-elif [[ "${CHROOT}" == "true" ]]; then
-    SUFFIX="-chroot"
-    ARCHIVE="antiGem-chroot"
+if [[ "${ABI}" == "x86_64" && "${CHROOT}" == "true" ]]; then
+    echo "the x86_64 build always carries the chroot bridge: drop --chroot" >&2
+    exit 2
+fi
+if [[ "${ABI}" == "armv7" && "${CHROOT}" == "true" ]]; then
+    echo "the armv7 build has no Ubuntu chroot: the Linux environment is 64-bit only, drop --chroot" >&2
+    exit 2
+fi
+if [[ "${CHROOT}" == "true" ]]; then
     GRADLE_ARGS+=(-Pchroot=true)
+    ARCHIVE="${ARCHIVE}-chroot"
+fi
+if [[ -n "${NETCAP}" ]]; then
+    GRADLE_ARGS+=(-Pnetcap="${NETCAP}")
 fi
 
-echo "================================================================="
-echo "🚀 Building AntiGem Packages in [${MODE^^}] mode for ${ABI}${SUFFIX:+ (${SUFFIX#-})}"
-echo "================================================================="
-
-# The version from version.json: the newer of its stable release and its beta, like the Gradle build. A missing or
-# broken file stops here (Gradle says what is wrong with it).
 VERSION_NAME=$(python3 "${SCRIPT_DIR}/release_version.py" name "${ROOT_DIR}/version.json")
 VERSION_CODE=$(python3 "${SCRIPT_DIR}/release_version.py" code "${ROOT_DIR}/version.json")
 CHANNEL=$(python3 "${SCRIPT_DIR}/release_version.py" channel "${ROOT_DIR}/version.json")
 
-echo "📦 Version Name: v${VERSION_NAME} (Code: ${VERSION_CODE}, ${CHANNEL})"
+echo "================================================================="
+echo "Antiagy ${MODE} build for ${ABI}${CHROOT:+ (chroot)}"
+echo "version ${VERSION_NAME} (code ${VERSION_CODE}, ${CHANNEL})"
+echo "================================================================="
+
 mkdir -p "${OUTPUT_DIR}"
-
 APKS_SRC="${ROOT_DIR}/app/build/outputs/apk"
-if [[ "${MODE}" == "release" ]]; then
-    echo "🔨 Compiling Release (:app:assembleRelease)..."
-    "${ROOT_DIR}/gradlew" -p "${ROOT_DIR}" :app:assembleRelease "${GRADLE_ARGS[@]}"
-    # the release asset; the in-app updater downloads releases/download/v<version>/AntiGem-v<version><suffix>.apk
-    cp "${APKS_SRC}/release/${ARCHIVE}-release.apk" "${OUTPUT_DIR}/AntiGem-v${VERSION_NAME}${SUFFIX}.apk"
-else
-    echo "🔨 Compiling Debug (:app:assembleDebug)..."
-    "${ROOT_DIR}/gradlew" -p "${ROOT_DIR}" :app:assembleDebug "${GRADLE_ARGS[@]}"
-    cp "${APKS_SRC}/debug/${ARCHIVE}-debug.apk" "${OUTPUT_DIR}/AntiGem-v${VERSION_NAME}${SUFFIX}-debug.apk"
 
-    # the APK ships the bridge xz-compressed; the uncompressed build is kept under app/build
-    if [[ -f "${ROOT_DIR}/app/build/intermediates/agyIdeBridge/agy_ide_bridge" ]]; then
-        cp "${ROOT_DIR}/app/build/intermediates/agyIdeBridge/agy_ide_bridge" "${OUTPUT_DIR}/agy_ide_bridge-v${VERSION_NAME}-android-${BRIDGE_ARCH}"
+if [[ "${MODE}" == "release" ]]; then
+    "${ROOT_DIR}/gradlew" -p "${ROOT_DIR}" :app:assembleRelease "${GRADLE_ARGS[@]}"
+    SRC="${APKS_SRC}/release/${ARCHIVE}-release.apk"
+    # a build without a keystore leaves the APK unsigned, and AGP names it accordingly
+    [[ -f "${SRC}" ]] || SRC="${APKS_SRC}/release/${ARCHIVE}-release-unsigned.apk"
+    if [[ ! -f "${SRC}" ]]; then
+        echo "no release APK found (looked for ${ARCHIVE}-release[-unsigned].apk)" >&2
+        ls -la "${APKS_SRC}/release" >&2 || true
+        exit 1
     fi
+    case "${SRC}" in
+        *-unsigned.apk) DEST="Antiagy-v${VERSION_NAME}-${ABI}-unsigned.apk" ;;
+        *)              DEST="Antiagy-v${VERSION_NAME}-${ABI}.apk" ;;
+    esac
+else
+    "${ROOT_DIR}/gradlew" -p "${ROOT_DIR}" :app:assembleDebug "${GRADLE_ARGS[@]}"
+    SRC="${APKS_SRC}/debug/${ARCHIVE}-debug.apk"
+    DEST="Antiagy-v${VERSION_NAME}-${ABI}-debug.apk"
 fi
 
-echo ""
-echo "================================================================="
-echo "✅ Build Complete! Generated Artifacts in: ${OUTPUT_DIR}"
-echo "================================================================="
-ls -lh "${OUTPUT_DIR}"/* 2>/dev/null || true
-echo "================================================================="
+cp "${SRC}" "${OUTPUT_DIR}/${DEST}"
+
+echo
+echo "built: output/${DEST}"
+ls -lh "${OUTPUT_DIR}/${DEST}"

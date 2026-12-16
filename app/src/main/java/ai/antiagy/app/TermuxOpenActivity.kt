@@ -1,9 +1,9 @@
-package ai.antigem.app
+package ai.antiagy.app
 
 import ai.antigem.data.receiver.TermuxOpenActivity as CoreOpenActivity
 
 /**
- * Direct ai.antigem.app.TermuxOpenActivity and TermuxUrlOpenActivity implementations.
+ * Direct ai.antiagy.app.TermuxOpenActivity and TermuxUrlOpenActivity implementations.
  */
 class TermuxOpenActivity : CoreOpenActivity()
 class TermuxUrlOpenActivity : CoreOpenActivity()

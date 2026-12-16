@@ -105,20 +105,40 @@ plugins {
   alias(libs.plugins.wire)
 }
 
-// The CPU the APK is built for. The normal build is arm64 (phones); `-Pabi=x86_64` makes the x86_64 one (emulators,
-// Intel/AMD Chromebooks). The local environment has to match it: the bridge (GOARCH), the bundled glibc
-// (src/abi/<abi>/assets) and the native libraries packaged.
+// The CPU the APK is built for (Antiagy ships three: -Pabi=armv7, arm64 and universal; x86_64 stays for emulators
+// and Intel/AMD Chromebooks). The local Linux environment is 64-bit only, so the two 64-bit targets are the full app
+// and armv7 is the "server mode only" build: LocalEnvironmentManager.isUnsupported32BitDevice() reports it, so
+// onboarding, the Linux setup page and the chat screen explain that the local Linux environment needs a 64-bit CPU.
+//   arm64      arm64-v8a native libraries, the arm64 glibc and the arm64 bridge   (the complete local environment)
+//   armv7      armeabi-v7a native libraries only: no glibc, no bridge, no local Linux (server mode: bridge on a PC)
+//   universal  both ARM ABIs in one APK with the arm64 glibc and bridge; Android picks the right libraries
+//   x86_64     emulators / Chromebooks
 val targetAbi = (findProperty("abi") as String?)?.trim()?.ifEmpty { null } ?: "arm64"
-require(targetAbi == "arm64" || targetAbi == "x86_64") { "-Pabi must be arm64 or x86_64, not $targetAbi" }
+require(targetAbi in listOf("arm64", "armv7", "universal", "x86_64")) {
+    "-Pabi must be arm64, armv7, universal or x86_64, not $targetAbi"
+}
 val isX86 = targetAbi == "x86_64"
+val isArmv7 = targetAbi == "armv7"
+val isUniversal = targetAbi == "universal"
+// The ABI the app's own code and bundled runtime are built for. A universal APK carries the arm64 glibc and bridge
+// (the 32-bit half of it runs the app, not the local Linux environment), so its runtime is arm64.
+val runtimeAbi = if (isUniversal) "arm64" else targetAbi
+// What Android packages: one entry for a single-ABI build, both ARM ones for the universal APK.
+val packagedAbis: List<String> = when {
+    isX86 -> listOf("x86_64")
+    isArmv7 -> listOf("armeabi-v7a")
+    isUniversal -> listOf("arm64-v8a", "armeabi-v7a")
+    else -> listOf("arm64-v8a")
+}
 
 // The rooted Ubuntu chroot runs a Linux build of the bridge (~4 MB), so the normal arm64 release leaves it out and the
-// chroot one carries it: `-Pchroot=true` (AntiGem-v<version>-chroot.apk). The x86_64 APK always has it (there is one
+// chroot one carries it: `-Pchroot=true` (Antiagy-v<version>-chroot.apk). The x86_64 APK always has it (there is one
 // x86_64 APK). Without the flag debug builds have it and release builds don't; `-Pchroot=false` leaves it out of debug
 // builds too (to see the normal build's "Get the chroot build" page).
 val chrootProp = (findProperty("chroot") as String?)?.trim()?.lowercase()?.ifEmpty { null }
 require(chrootProp == null || chrootProp == "true" || chrootProp == "false") { "-Pchroot must be true or false, not $chrootProp" }
-fun hasChroot(buildType: String): Boolean = isX86 || when (chrootProp) {
+// The Ubuntu chroot is a Linux environment for 64-bit CPUs: never in the armv7 build, whatever the flag says.
+fun hasChroot(buildType: String): Boolean = if (isArmv7) false else isX86 || when (chrootProp) {
     "true" -> true
     "false" -> false
     else -> buildType == "debug"
@@ -151,28 +171,32 @@ val netcapUrl = "https://github.com/antigem/antigem/releases/download/netcap-v$n
 // the APK's name suffix in a release: the in-app updater downloads the file of its own kind
 val apkSuffix = when {
     isX86 -> "-x86_64"
+    isArmv7 -> "-armv7"
+    isUniversal -> "-universal"
     chrootProp == "true" -> "-chroot"
-    else -> ""
+    else -> "-arm64"
 }
 
 android {
+    // The Kotlin namespace stays ai.antigem: it only names the generated R/BuildConfig classes and the source
+    // package, and upstream's own guide (docs/change-package-name-and-icon.md) is explicit that changing it gains
+    // nothing while moving every source file risks the terminal integration. The app's identity is applicationId.
     namespace = "ai.antigem"
     compileSdk = 37
     compileSdkMinor = 1
     ndkVersion = libs.versions.androidNdk.get()
     defaultConfig {
-        applicationId = "ai.antigem"
+        applicationId = "ai.antiagy"
         minSdk = 24
         targetSdk = 28
         versionCode = appVersionCode
         versionName = appVersionName
-        // The arm64 build's local environment (glibc, proot, IDE bridge, bootstrap) is arm64 only, but armeabi-v7a is
-        // kept so 32-bit ARM phones can install the app and use server mode (bridge on a PC); x86/x86_64 copies of
-        // dependency libraries stay out of it. The x86_64 build has only x86_64 ones.
-        ndk { abiFilters += if (isX86) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
+        // See packagedAbis: the arm64 and armv7 APKs carry one ABI each, the universal APK both ARM ones.
+        ndk { abiFilters += packagedAbis }
         // "arm64" or "x86_64": picks the glibc loader and the bundled glibc at run time
-        buildConfigField("String", "TARGET_ABI", "\"$targetAbi\"")
-        // "", "-chroot" or "-x86_64": the release file the in-app updater downloads (AntiGem-v<version><suffix>.apk)
+        buildConfigField("String", "TARGET_ABI", "\"$runtimeAbi\"")
+        // "-arm64", "-armv7", "-universal", "-chroot" or "-x86_64": the release file the in-app updater downloads
+        // (Antiagy-v<version><suffix>.apk), so every APK asks for the file of its own kind
         buildConfigField("String", "APK_SUFFIX", "\"$apkSuffix\"")
         // the Network Interceptor engine this APK downloads (NetcapManager checks the SHA-256)
         buildConfigField("String", "NETCAP_VERSION", "\"$netcapVersion\"")
@@ -184,37 +208,53 @@ android {
     }
 
     // the glibc runtime of this build's CPU (assets/glibc-min-<abi>.tar.xz)
-    sourceSets.getByName("main").assets.srcDir("src/abi/$targetAbi/assets")
-    // a beta release is "AntiGem Beta" on the home screen (src/beta/res); debug builds stay "AntiGem Dev"
+    sourceSets.getByName("main").assets.srcDir("src/abi/$runtimeAbi/assets")
+    // a beta release is "Antiagy Beta" on the home screen (src/beta/res); debug builds stay "Antiagy Dev"
     if (isBetaBuild) sourceSets.getByName("release").res.srcDir("src/beta/res")
 
+    // Signing: no keystore and no password in the repository. Point Gradle at one with
+    //   -PantiagyStoreFile=/path/app/release.jks -PantiagyStorePassword=… -PantiagyKeyAlias=… -PantiagyKeyPassword=…
+    // or the environment (ANTIAGY_KEYSTORE_FILE, ANTIAGY_STORE_PASSWORD, ANTIAGY_KEY_ALIAS, ANTIAGY_KEY_PASSWORD),
+    // which is what the GitHub Actions workflow sets from repository secrets. Without them a release build is left
+    // unsigned (and says so) instead of being signed with a password everyone can read.
+    val keystorePath = (findProperty("antiagyStoreFile") as String?)?.takeIf { it.isNotBlank() }
+        ?: System.getenv("ANTIAGY_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    val keystoreFile = keystorePath?.let { file(it) }?.takeIf { it.exists() }
     signingConfigs {
-        create("release") {
-            storeFile = file("release.jks")
-            storePassword = "123456"
-            keyAlias = "antigem"
-            keyPassword = "123456"
+        if (keystoreFile != null) {
+            create("release") {
+                storeFile = keystoreFile
+                storePassword = (findProperty("antiagyStorePassword") as String?)
+                    ?: System.getenv("ANTIAGY_STORE_PASSWORD")
+                keyAlias = (findProperty("antiagyKeyAlias") as String?)
+                    ?: System.getenv("ANTIAGY_KEY_ALIAS")
+                keyPassword = (findProperty("antiagyKeyPassword") as String?)
+                    ?: System.getenv("ANTIAGY_KEY_PASSWORD")
+            }
         }
     }
 
     // Local ports differ per app so they can all run side by side: the old com.termux build uses 1234/1235/8765,
-    // release (ai.antigem) 1236/1237/8767, debug (ai.antidev, see androidComponents below) 1238/1239/8768
+    // AntiGem (ai.antigem / ai.antidev) 1236..1239 / 8767..8768, Antiagy release (ai.antiagy) 1250/1251/8770 and
+    // debug (io.antiagy, see androidComponents below) 1252/1253/8771
     buildTypes {
         debug {
-            buildConfigField("int", "BRIDGE_PORT", "1238")
-            buildConfigField("int", "HUB_PORT", "1239")
-            buildConfigField("int", "BROWSER_MCP_PORT", "8768")
+            buildConfigField("int", "BRIDGE_PORT", "1252")
+            buildConfigField("int", "HUB_PORT", "1253")
+            buildConfigField("int", "BROWSER_MCP_PORT", "8771")
             // the Linux bridge for the Ubuntu chroot is packed (see hasChroot)
             buildConfigField("boolean", "HAS_CHROOT", "${hasChroot("debug")}")
         }
         release {
-            buildConfigField("int", "BRIDGE_PORT", "1236")
-            buildConfigField("int", "HUB_PORT", "1237")
-            buildConfigField("int", "BROWSER_MCP_PORT", "8767")
+            buildConfigField("int", "BRIDGE_PORT", "1250")
+            buildConfigField("int", "HUB_PORT", "1251")
+            buildConfigField("int", "BROWSER_MCP_PORT", "8770")
             buildConfigField("boolean", "HAS_CHROOT", "${hasChroot("release")}")
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            // only when a keystore was given (see signingConfigs): otherwise the APK is left unsigned and the build
+            // warns, rather than being signed with a password that is in the repository
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -223,8 +263,8 @@ android {
     }
 
     base {
-        // antiGem, antiGem-chroot or antiGem-x86_64
-        archivesName.set("antiGem$apkSuffix")
+        // antiagy-arm64, antiagy-armv7, antiagy-universal, antiagy-chroot or antiagy-x86_64
+        archivesName.set("antiagy$apkSuffix")
     }
 
     compileOptions {
@@ -544,8 +584,19 @@ val copyScriptsToAssets = tasks.register<Copy>("copyScriptsToAssets") {
   into(layout.projectDirectory.dir("src/main/assets/bin"))
 }
 
+// An armv7 build must not package the Android bridge: it is a Go binary built for arm64 (or amd64), and an
+// incompatible executable inside the APK is exactly what the release rules forbid. The build deletes any copy an
+// earlier arm64 build left in src/main/assets/bin instead of packing it.
+val deleteBridgeAssetForArmv7 = tasks.register<Delete>("deleteBridgeAssetForArmv7") {
+  delete(layout.projectDirectory.file("src/main/assets/bin/agy_ide_bridge.xz"))
+}
+
 tasks.named("preBuild") {
-  dependsOn(compressAgyIdeBridge, deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
+  if (isArmv7) {
+    dependsOn(deleteBridgeAssetForArmv7, deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
+  } else {
+    dependsOn(compressAgyIdeBridge, deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
+  }
 }
 
 
@@ -1145,11 +1196,11 @@ androidComponents {
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateStrings, GenerateStringsTask::outputDir)
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateSettingsIndex, GenerateSettingsIndexTask::outputDir)
 
-        // Debug builds are their own app, ai.antidev ("AntiGem Dev"), so they install next to the release one. It must
+        // Debug builds are their own app, io.antiagy ("Antiagy Dev"), so they install next to the release one. It must
         // have the length of com.termux (10): the Termux packages are rewritten for it byte for byte.
-        // TEMPORARY: x86_64 debug builds stay ai.antigem while the x86_64 rootfs is made on the emulator (its backup
-        // must have ai.antigem paths). Remove `&& !isX86` once that rootfs is hosted.
-        if (variant.buildType == "debug" && !isX86) variant.applicationId.set("ai.antidev")
+        // TEMPORARY (kept from upstream): x86_64 debug builds stay ai.antigem while the x86_64 rootfs is made on the
+        // emulator (its backup must have ai.antigem paths). Remove `&& !isX86` once that rootfs is hosted.
+        if (variant.buildType == "debug" && !isX86) variant.applicationId.set("io.antiagy")
 
         val amBuildType = if (variant.buildType == "release") "release" else "debug"
         val termuxAm = tasks.register<TermuxAmAssetTask>("termuxAm${variant.name.replaceFirstChar { it.uppercase() }}") {

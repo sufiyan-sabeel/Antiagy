@@ -895,7 +895,7 @@ object ReaManager {
     }
 
     /**
-     * The setup files are written for com.termux (/data/data/com.termux/files/…). In ai.antigem (and the ai.antidev
+     * The setup files are written for com.termux (/data/data/com.termux/files/…). In ai.antiagy (and the io.antiagy
      * debug build) they are rewritten for this app's package, like Termux packages, else the scripts look for the
      * container and their tools in com.termux's folder. Runs before every step too, for files downloaded before.
      */
