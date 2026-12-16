@@ -95,8 +95,14 @@ jobs:
           echo "ANTIAGY_KEYSTORE_FILE=$PWD/app/release.jks" >> "$GITHUB_ENV"
           echo "release signing: on"
 
+      # The armv7 APK must not package an arm64 Go binary, so it downloads the engine on first use and needs the
+      # published file's SHA-256 pinned into netcap/release.json first. The script reads the published release with
+      # `gh`, which is only authenticated when GH_TOKEN is set: without it `gh release view` fails, the script
+      # concludes the release is unpublished and exits 1.
       - name: Pin the Network Interceptor engine (armv7 downloads it instead of bundling it)
         if: matrix.abi == 'armv7'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/netcap_release/netcap_release.sh pin
 
       - name: Build
