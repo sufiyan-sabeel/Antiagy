@@ -103,7 +103,12 @@ class TermuxRelocationTest {
         )
         for ((name, text) in scripts) {
             val f = File(out, name).apply { writeText(text) }
-            for (shell in listOf("sh", "bash")) {
+            // These scripts start with #!<prefix>/bin/bash and use bash arrays (EXTRA_ARGS=()), which dash rejects:
+            // "sh -n" only accepts them on a system whose /bin/sh is bash. Validate a bash script with bash, and keep
+            // the sh check for anything that really is a sh script.
+            val shebang = text.lineSequence().first()
+            val shells = if (shebang.endsWith("/bash")) listOf("bash") else listOf("sh", "bash")
+            for (shell in shells) {
                 val p = ProcessBuilder(shell, "-n", f.absolutePath).redirectErrorStream(true).start()
                 val msg = p.inputStream.bufferedReader().readText()
                 assertEquals("$shell -n $name: $msg", 0, p.waitFor())
