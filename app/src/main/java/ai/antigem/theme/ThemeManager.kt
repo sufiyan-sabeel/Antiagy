@@ -82,6 +82,7 @@ object ThemeManager {
     @Volatile private var cachedId: String? = null
     @Volatile private var cachedDark = false
     @Volatile private var cachedList: List<AppTheme>? = null
+    @Volatile private var cachedStudio = 0
 
     /**
      * Colors of the theme on screen now. Works before [init] too (then the default themes). Read very often (every
@@ -91,10 +92,18 @@ object ThemeManager {
         val dark = isDark
         val id = if (dark) darkId else lightId
         val list = customThemes
+        // Antiagy Studio's settings (Settings → Antiagy Studio) are read here, so this getter recomposes when one
+        // changes, and they are part of the cache key: without that, switching AMOLED would keep serving the colours
+        // resolved before the switch.
+        val studio = ai.antigem.data.preferences.AntiagyStudio
+        val studioKey = studio.cacheKey()
         val c = cachedColors
-        if (c != null && cachedId == id && cachedDark == dark && cachedList === list) return c
-        val fresh = resolve(themeFor(dark)).colors
-        cachedColors = fresh; cachedId = id; cachedDark = dark; cachedList = list
+        if (c != null && cachedId == id && cachedDark == dark && cachedList === list && cachedStudio == studioKey) return c
+        val base = resolve(themeFor(dark))
+        val map = studio.applyTo(base.map, dark)
+        // identity: applyTo returns the map it was given when no Studio setting is active
+        val fresh = if (map === base.map) base.colors else ThemeColors(ThemeTokens.scheme(map, dark), map)
+        cachedColors = fresh; cachedId = id; cachedDark = dark; cachedList = list; cachedStudio = studioKey
         return fresh
     }
 

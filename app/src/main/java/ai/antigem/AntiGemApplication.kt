@@ -101,6 +101,7 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work
         ai.antigem.data.debug.DeveloperOptions.init(this)
         // whether replies show their cost (Settings → Appearance), from the prefs file just read
         ai.antigem.data.preferences.ReplyCostSetting.init(this)
+        ai.antigem.data.preferences.AntiagyStudio.init(this)
         // jump-to-bottom button position, opacity, idle fade and gap above the input box
         ai.antigem.data.preferences.JumpButtonSetting.init(this)
         // how the app talks to the Antigravity hub: gRPC, or its WebSocket once gRPC is gone (saved mode, default AUTO)

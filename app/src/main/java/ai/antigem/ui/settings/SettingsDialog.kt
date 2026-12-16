@@ -124,6 +124,8 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     /** The texts of one language (which one: the dialog's languageTextsId). */
     LANGUAGE_TEXTS({ L.settings.dialog.languageTexts }, { L.settings.dialog.everyTextOfTheAppWith }),
     APPEARANCE({ L.settings.dialog.appearance }, { L.settings.dialog.appearanceSubtitle }),
+    /** Settings → Antiagy Studio: the appearance settings Antiagy adds (AMOLED, accent colour, glass, motion). */
+    STUDIO({ L.settings.studio.title }, { L.settings.studio.subtitle }),
     FLOATING_PILLS({ L.settings.dialog.navigationPills }, { L.settings.dialog.navigationPillsSubtitle }),
     PETS({ L.pets.settings.title }, { L.pets.settings.subtitle }),
     /** One pet's page (which one: the dialog's petEditId). */
@@ -806,6 +808,13 @@ fun SettingsDialog(
                         PetEditScreen(ai.antigem.ui.components.pet.PetKind.of(petEditId))
                     }
 
+                    SettingsSection.STUDIO -> AntiagyStudioScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        onOpenAppearance = { currentSection = SettingsSection.APPEARANCE },
+                        onOpenTerminal = { currentSection = SettingsSection.TERMINAL }
+                    )
+
                     SettingsSection.THEMES -> ThemesSubScreen(
                         themeMode = themeMode,
                         cardBg = cardBg,
@@ -1369,6 +1378,7 @@ private fun MainSettingsMenu(
                 row(SettingsSection.THEMES, Icons.Outlined.Palette, c.accentPink, ai.antigem.theme.ThemeManager.current.name),
                 row(SettingsSection.LANGUAGE, Icons.Outlined.Translate, c.accentTeal,
                     ai.antigem.i18n.LanguageManager.currentId.let { id -> ai.antigem.i18n.LanguageManager.languages.firstOrNull { it.id == id }?.name ?: if (id == ai.antigem.i18n.LanguageManager.ENGLISH) L.settings.dialog.english else id }),
+                row(SettingsSection.STUDIO, Icons.Outlined.Palette, c.accentIndigo),
                 row(SettingsSection.APPEARANCE, Icons.Outlined.Tune, c.accentAlt),
                 row(SettingsSection.PETS, Icons.Outlined.Pets, c.accentPink, petValue),
                 row(SettingsSection.HOME_SCREEN, Icons.Outlined.Widgets, c.accentTeal),

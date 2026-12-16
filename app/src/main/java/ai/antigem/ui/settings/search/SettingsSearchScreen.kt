@@ -152,6 +152,7 @@ private fun topIcon(section: SettingsSection): Pair<ImageVector, Color> {
     return when (section) {
         SettingsSection.THEMES -> Icons.Outlined.Palette to c.accentPink
         SettingsSection.LANGUAGE -> Icons.Outlined.Translate to c.accentTeal
+        SettingsSection.STUDIO -> Icons.Outlined.Palette to c.accentIndigo
         SettingsSection.APPEARANCE -> Icons.Outlined.Tune to c.accentAlt
         SettingsSection.PETS -> Icons.Outlined.Pets to c.accentPink
         SettingsSection.HOME_SCREEN -> Icons.Outlined.Widgets to c.accentTeal
