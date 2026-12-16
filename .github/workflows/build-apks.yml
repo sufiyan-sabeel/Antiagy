@@ -105,6 +105,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/netcap_release/netcap_release.sh pin
 
+      # setup-gradle restores a dependency cache between runs. A cache holding an earlier resolution failure makes
+      # Gradle answer "Could not find" without asking the repository again, so the module cache starts empty here.
+      - name: Clear the restored Gradle module cache
+        run: rm -rf "$GRADLE_USER_HOME/caches/modules-2" || true
+
       - name: Build
         run: |
           set -euo pipefail

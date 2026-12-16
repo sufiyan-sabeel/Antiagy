@@ -7,6 +7,11 @@ pluginManagement {
                 includeGroupByRegex("com\\.google.*")
             }
         }
+        // Maven Central by its canonical host and by Google's mirror of it. Some CI networks cannot reach
+        // repo.maven.apache.org; Gradle then reports "Could not find <artifact>" for artifacts that do exist, which is
+        // exactly how the first Antiagy build failed. mavenCentral() stays as the last fallback.
+        maven("https://repo1.maven.org/maven2")
+        maven("https://maven-central.storage-download.googleapis.com/maven2")
         mavenCentral()
         gradlePluginPortal()
     }
@@ -21,6 +26,9 @@ dependencyResolutionManagement {
                 includeGroupByRegex("com\\.google.*")
             }
         }
+        // same hosts as pluginManagement above (see the note there)
+        maven("https://repo1.maven.org/maven2")
+        maven("https://maven-central.storage-download.googleapis.com/maven2")
         mavenCentral()
         maven("https://jitpack.io")
     }
