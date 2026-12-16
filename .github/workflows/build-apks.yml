@@ -51,7 +51,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -67,20 +67,25 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Set up the Android SDK
-        uses: android-actions/setup-android@v3
-
+      # The runner image ships an Android SDK and sdkmanager. android-actions/setup-android is deliberately not used:
+      # it runs `sdkmanager tools`, and the current cmdline-tools (16.0) no longer publishes a "tools" package, so the
+      # action exits 1 before installing anything.
       - name: Install the SDK packages this build pins
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses > /dev/null || true
-          # The NDK version is pinned in gradle/libs.versions.toml (the Termux terminal's native libraries).
-          sdkmanager --install "ndk;27.1.12297006" "platform-tools" > /dev/null
-          # compileSdk is pinned in app/build.gradle.kts; install whichever revision of it is published.
-          for pkg in "platforms;android-37" "platforms;android-37.1"; do
-            sdkmanager --install "$pkg" > /dev/null 2>&1 && echo "installed $pkg" || true
-          done
-          sdkmanager --list_installed | sed -n '1,40p'
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKMGR="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)"
+          [ -x "$SDKMGR" ] || { echo "::error::no sdkmanager found under $SDK"; exit 1; }
+          echo "using $SDKMGR"
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          # NDK: pinned in gradle/libs.versions.toml.
+          # Platform: compileSdk = 37 with compileSdkMinor = 1 in app/build.gradle.kts. Google publishes these as
+          # platforms;android-37.0 and platforms;android-37.1 -- there is no "platforms;android-37".
+          "$SDKMGR" --install "platform-tools" "build-tools;37.0.0" \
+            "platforms;android-37.0" "platforms;android-37.1" "ndk;27.1.12297006"
+          "$SDKMGR" --list_installed 2>/dev/null | sed -n '1,40p' || true
 
       - name: Restore the release keystore
         if: env.ANTIAGY_KEYSTORE_BASE64 != ''
@@ -144,7 +149,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -158,17 +163,25 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Set up the Android SDK
-        uses: android-actions/setup-android@v3
-
+      # The runner image ships an Android SDK and sdkmanager. android-actions/setup-android is deliberately not used:
+      # it runs `sdkmanager tools`, and the current cmdline-tools (16.0) no longer publishes a "tools" package, so the
+      # action exits 1 before installing anything.
       - name: Install the SDK packages this build pins
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "ndk;27.1.12297006" "platform-tools" > /dev/null
-          for pkg in "platforms;android-37" "platforms;android-37.1"; do
-            sdkmanager --install "$pkg" > /dev/null 2>&1 || true
-          done
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKMGR="$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -1)"
+          [ -x "$SDKMGR" ] || { echo "::error::no sdkmanager found under $SDK"; exit 1; }
+          echo "using $SDKMGR"
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          # NDK: pinned in gradle/libs.versions.toml.
+          # Platform: compileSdk = 37 with compileSdkMinor = 1 in app/build.gradle.kts. Google publishes these as
+          # platforms;android-37.0 and platforms;android-37.1 -- there is no "platforms;android-37".
+          "$SDKMGR" --install "platform-tools" "build-tools;37.0.0" \
+            "platforms;android-37.0" "platforms;android-37.1" "ndk;27.1.12297006"
+          "$SDKMGR" --list_installed 2>/dev/null | sed -n '1,40p' || true
 
       - name: Run the Kotlin unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
