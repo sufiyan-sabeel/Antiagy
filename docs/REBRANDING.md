@@ -53,6 +53,9 @@ Resource **file names are unchanged** (`ic_notif_antigem.xml`, `splash_prism_ani
 - `hasChroot()` is forced off for armv7 (a Linux/arm64 bridge must never end up in a 32-bit APK).
 - Release signing no longer hardcodes `storePassword = "123456"`. It reads Gradle properties or `ANTIAGY_*` environment variables, and leaves the APK unsigned when no keystore is given.
 - `.github/workflows/build-apks.yml` builds and verifies all three APKs, writes SHA-256 checksums and publishes a GitHub Release on a `v*` tag.
+- Upstream's `release.yml` and `website.yml` were removed. `release.yml` published upstream's APK names and chroot/x86_64
+  variants from the `standalone` branch, so it would have raced this workflow for the same release; `website.yml`
+  deployed AntiGem's separate website repository into GitHub Pages, which is not ours to publish.
 - `scripts/build_all_apks.sh` is rewritten for the four targets; `scripts/abi_report.py` is new.
 
 ## Not done yet
