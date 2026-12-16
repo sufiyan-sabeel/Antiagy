@@ -65,32 +65,34 @@ object AntiagyStudio {
         animationSpeed = p.getFloat(KEY_ANIMATION_SPEED, 1f)
     }
 
-    fun setAmoled(on: Boolean) {
+    // The mutators are updateX, not setX: a `var` with a Compose delegate already generates setX on the JVM, and
+    // two declarations with the same signature do not compile ("Platform declaration clash").
+    fun updateAmoled(on: Boolean) {
         if (amoled == on) return
         amoled = on
         sp?.edit()?.putBoolean(KEY_AMOLED, on)?.apply()
     }
 
-    fun setAccent(argb: Long) {
+    fun updateAccent(argb: Long) {
         if (accent == argb) return
         accent = argb
         sp?.edit()?.putLong(KEY_ACCENT, argb)?.apply()
     }
 
-    fun setGlass(value: Float) {
+    fun updateGlass(value: Float) {
         val v = value.coerceIn(0f, 1f)
         if (glass == v) return
         glass = v
         sp?.edit()?.putFloat(KEY_GLASS, v)?.apply()
     }
 
-    fun setReducedMotion(on: Boolean) {
+    fun updateReducedMotion(on: Boolean) {
         if (reducedMotion == on) return
         reducedMotion = on
         sp?.edit()?.putBoolean(KEY_REDUCED_MOTION, on)?.apply()
     }
 
-    fun setAnimationSpeed(value: Float) {
+    fun updateAnimationSpeed(value: Float) {
         val v = value.coerceIn(0.5f, 1.5f)
         if (animationSpeed == v) return
         animationSpeed = v

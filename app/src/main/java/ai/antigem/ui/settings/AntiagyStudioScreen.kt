@@ -84,7 +84,7 @@ internal fun AntiagyStudioScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        STUDIO_THEME_MODES.forEach { (mode, label) ->
+                        studioThemeModes().forEach { (mode, label) ->
                             val selected = themeMode.equals(mode, ignoreCase = true)
                             Surface(
                                 modifier = Modifier
@@ -127,7 +127,7 @@ internal fun AntiagyStudioScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .toggleRowSemantics(AntiagyStudio.amoled, onCheckedChange = { AntiagyStudio.setAmoled(it) }),
+                        .toggleRowSemantics(AntiagyStudio.amoled, onCheckedChange = { AntiagyStudio.updateAmoled(it) }),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -148,7 +148,7 @@ internal fun AntiagyStudioScreen(
                     Switch(
                         checked = AntiagyStudio.amoled,
                         modifier = Modifier.mergedIntoRow(),
-                        onCheckedChange = { AntiagyStudio.setAmoled(it) },
+                        onCheckedChange = { AntiagyStudio.updateAmoled(it) },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
                             checkedTrackColor = MaterialTheme.colorScheme.primary
@@ -187,7 +187,7 @@ internal fun AntiagyStudioScreen(
                             Swatch(
                                 argb = swatch,
                                 selected = AntiagyStudio.accent == swatch,
-                                onClick = { AntiagyStudio.setAccent(swatch) }
+                                onClick = { AntiagyStudio.updateAccent(swatch) }
                             )
                         }
                     }
@@ -200,7 +200,7 @@ internal fun AntiagyStudioScreen(
                         else FontWeight.Normal,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier
-                            .clickable { AntiagyStudio.setAccent(AntiagyStudio.ACCENT_THEME) }
+                            .clickable { AntiagyStudio.updateAccent(AntiagyStudio.ACCENT_THEME) }
                             .padding(vertical = 6.dp)
                     )
                 }
@@ -230,7 +230,7 @@ internal fun AntiagyStudioScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Slider(
                         value = AntiagyStudio.glass,
-                        onValueChange = { AntiagyStudio.setGlass(it) },
+                        onValueChange = { AntiagyStudio.updateGlass(it) },
                         valueRange = 0f..1f
                     )
                     Row(
@@ -262,7 +262,7 @@ internal fun AntiagyStudioScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .toggleRowSemantics(AntiagyStudio.reducedMotion, onCheckedChange = { AntiagyStudio.setReducedMotion(it) }),
+                        .toggleRowSemantics(AntiagyStudio.reducedMotion, onCheckedChange = { AntiagyStudio.updateReducedMotion(it) }),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -283,7 +283,7 @@ internal fun AntiagyStudioScreen(
                     Switch(
                         checked = AntiagyStudio.reducedMotion,
                         modifier = Modifier.mergedIntoRow(),
-                        onCheckedChange = { AntiagyStudio.setReducedMotion(it) },
+                        onCheckedChange = { AntiagyStudio.updateReducedMotion(it) },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = Color.White,
                             checkedTrackColor = MaterialTheme.colorScheme.primary
@@ -315,7 +315,7 @@ internal fun AntiagyStudioScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Slider(
                             value = AntiagyStudio.animationSpeed,
-                            onValueChange = { AntiagyStudio.setAnimationSpeed(it) },
+                            onValueChange = { AntiagyStudio.updateAnimationSpeed(it) },
                             valueRange = 0.5f..1.5f
                         )
                         Row(
@@ -365,7 +365,9 @@ internal fun AntiagyStudioScreen(
  * The three theme modes the theme system already supports (Settings → Themes uses the same strings and setter), so
  * this page drives the same state instead of a second one.
  */
-private val STUDIO_THEME_MODES: List<Pair<String, String>> = listOf(
+// A function, not a top-level val: reading the texts at class-load time would freeze whichever language was active
+// then. Composable callers get the current language.
+private fun studioThemeModes(): List<Pair<String, String>> = listOf(
     "SYSTEM" to L.settings.dialog.autoSystem,
     "LIGHT" to L.settings.dialog.light,
     "DARK" to L.settings.dialog.dark
