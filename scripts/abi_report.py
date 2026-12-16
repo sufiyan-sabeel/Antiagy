@@ -72,6 +72,11 @@ def check(apk, abi):
     if not info["am"]:
         problems.append("missing assets/bin/am.apk (the `am` command of the terminal)")
 
+    # netcap is a Go binary built for arm64/amd64: the armv7 APK must download it, never package it
+    if abi == "armv7" and info["netcap"]:
+        problems.append("armv7 build must not package the arm64 Network Interceptor engine "
+                        "(assets/bin/netcap.xz); it has to download it instead")
+
     return info, problems
 
 

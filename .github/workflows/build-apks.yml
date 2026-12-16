@@ -115,8 +115,10 @@ jobs:
           set -euo pipefail
           args=(--"${{ matrix.abi }}")
           if [ -n "${ANTIAGY_KEYSTORE_FILE:-}" ]; then args+=(--release); else args+=(--debug); fi
-          # arm64 and universal build the engine from netcap/ (no download, no pinned hash needed)
-          if [ "${{ matrix.abi }}" != "armv7" ]; then args+=(--netcap=bundle); fi
+          # arm64 and universal build the engine from netcap/ (no download, no pinned hash needed).
+          # armv7 must NOT bundle it: netcap is a Go arm64/amd64 binary, and a debug build bundles it by default,
+          # which put an arm64 executable inside the 32-bit APK. It downloads the pinned engine instead.
+          if [ "${{ matrix.abi }}" = "armv7" ]; then args+=(--netcap=download); else args+=(--netcap=bundle); fi
           bash scripts/build_all_apks.sh "${args[@]}"
 
       - name: Verify the packaged ABIs and runtime assets
