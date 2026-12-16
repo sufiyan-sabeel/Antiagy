@@ -26,26 +26,24 @@ Antiagy is a fork of [AntiGem](https://github.com/antigem/antigem) (GPL-3.0). Th
 - **Internal identifiers that are not branding**: the i18n format id (`antigem-language`), `~/.antigem_bridge/` checkpoint paths, Go module paths, `com.termux.*` strings the relocation depends on.
 - **The licence and the notices.** GPL-3.0, unchanged.
 
-## Brand assets (original work)
+## Brand assets (the official logo)
 
-| File | What it is |
-|---|---|
-| `brand/antiagy-logo.svg` | The mark on the graphite background |
-| `brand/antiagy-mark.svg` | The mark alone, transparent |
-| `brand/antiagy-monochrome.svg` | Single-colour version (themed icons) |
-| `brand/github-social-preview.svg/.png` | 1280×640 repository preview |
-| `app/src/main/res/drawable/ic_launcher_foreground.xml` | Adaptive icon foreground (also the pre-Android-12 splash mark) |
-| `app/src/main/res/drawable/ic_launcher_background.xml` | Adaptive icon background (graphite radial) |
-| `app/src/main/res/drawable/ic_launcher_monochrome.xml` | Android 13+ themed-icon layer |
-| `app/src/main/res/mipmap-*/ic_launcher*.png` | Legacy PNG icons, 48→192 px |
-| `app/src/main/res/drawable/ic_notif_antigem.xml` | Notification glyph (white, tinted by the system) |
-| `app/src/main/res/drawable/splash_prism_animated.xml` | Animated splash mark |
-| `app/src/main/res/drawable/splash_wordmark.xml` | "ANTIAGY" wordmark, as paths |
-| `app/src/main/res/values/splash_colors.xml` | Splash background `#0B0D10` |
+`assets/branding/` holds the official Antiagy identity, derived from the supplied original by cropping, resizing and
+masking only — the artwork is never redrawn, recoloured or distorted. See
+[assets/branding/README.md](../assets/branding/README.md) for the file list and what uses each one.
 
-The mark is an abstract letter **A**: two geometric strokes, a crossbar, and a node at the apex with a faint orbit ring — a network point rather than a gem, so it reads as Antiagy at 48 px and carries no artwork from the original logo. Palette: background `#0B0D10`, surface `#1C222B`, accent `#A5C8B8`, secondary accent `#82A7A0`, text `#F2F4F3`, muted `#929597`.
+The Android launcher assets are generated from the same source: the adaptive foreground is the mark on transparency
+inside the 66% safe zone, the monochrome layer is its silhouette, the adaptive background is the flat colour of the
+logo's own tile corner (`#0D1019`), and the legacy PNGs are the logo tile at 48–192 px (the round variant masked to a
+circle). The splash screen uses the same foreground, so the launcher icon, the splash and the in-app icon
+(`AppIconImage`) are the same artwork.
 
-Resource **file names are unchanged** (`ic_notif_antigem.xml`, `splash_prism_animated.xml`, …) so no code, theme or manifest reference had to change; only their contents are new.
+Resource **file names are unchanged** (`ic_launcher_foreground`, `ic_launcher_background`, `ic_launcher_monochrome`,
+`splash_wordmark`, …) so no manifest, theme or code reference had to change; the drawn "Prism" vectors they replaced were
+deleted, and the Android 12+ splash icon now points at the bitmap.
+
+Palette used for the surrounding UI (the logo keeps its own colours): background `#0B0D10`, surface `#1C222B`,
+accent `#A5C8B8`, secondary accent `#82A7A0`, text `#F2F4F3`, muted `#929BA5`.
 
 ## Build and release
 
