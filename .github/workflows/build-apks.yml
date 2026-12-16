@@ -194,6 +194,12 @@ jobs:
             "platforms;android-37.0" "platforms;android-37.1" "ndk;27.1.12297006"
           "$SDKMGR" --list_installed 2>/dev/null | sed -n '1,40p' || true
 
+      # Same reason as the build job: setup-gradle restores a dependency cache between runs, and a cache holding an
+      # earlier resolution failure makes Gradle answer "could not resolve" without asking the repository again. This
+      # job was the only one without the purge, and it was the only one still failing on plugin resolution.
+      - name: Clear the restored Gradle module cache
+        run: rm -rf "$GRADLE_USER_HOME/caches/modules-2" || true
+
       - name: Run the Kotlin unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
