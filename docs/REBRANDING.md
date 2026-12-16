@@ -60,4 +60,10 @@ Resource **file names are unchanged** (`ic_notif_antigem.xml`, `splash_prism_ani
 
 ## Not done yet
 
-See [KNOWN-LIMITATIONS.md](../KNOWN-LIMITATIONS.md): the **Antiagy Studio** settings page, the full UI redesign, the source-package rename, and screenshots of a running build. Those are the next pass, not silent omissions.
+Antiagy also adds **Settings → Antiagy Studio** (`data/preferences/AntiagyStudio.kt`, `ui/settings/AntiagyStudioScreen.kt`):
+AMOLED black, a custom accent colour, glass intensity, reduced motion and animation speed. They are applied in
+`ThemeManager.colors`, the one place the app's colours come from, and keyed into its cache so a change repaints.
+
+See [KNOWN-LIMITATIONS.md](../KNOWN-LIMITATIONS.md): the rest of the UI redesign, the source-package rename, wiring
+reduced motion into the existing screens, and screenshots of a running build. Those are the next pass, not silent
+omissions.

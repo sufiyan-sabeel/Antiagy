@@ -10,11 +10,28 @@ This fork was prepared in an environment with no JDK, no Android SDK, no Go and 
 
 What this means concretely: a Kotlin or Gradle mistake introduced by the rebrand would show up as a red CI run, not as a broken release. The ABI verifier and the unit-test job exist to catch exactly that.
 
-### 2. The Antiagy Studio settings page is not built
+### 2. Antiagy Studio is built, but two of its switches are not wired through yet
 
-The brief asks for one page (Settings → Antiagy Studio) collecting 18 appearance and behaviour options — custom splash, app-icon styles, glass intensity, reduced-motion, widget appearance and so on. It is **not** in this release. The upstream app already exposes most of those settings across its existing Settings pages; what is missing is the single consolidated page.
+`Settings → Antiagy Studio` now exists and does real work:
 
-Why: it is a new Compose surface of real size, and adding it blind (no compiler, no device) would mean shipping code nobody has run. It is the first item of the next pass.
+| Control | Status |
+|---|---|
+| AMOLED black | **working** — pure black background and near-black container steps on the dark side |
+| Accent colour | **working** — eight swatches plus "Theme default", replacing primary/secondary and their containers |
+| Glass intensity | **working** — thins the surface/container tokens and the card colour |
+| Reduced motion, animation speed | **saved and exposed, not applied to existing screens** |
+| Editor customization | **not implemented** — the editor keeps its own appearance; there is no editor-theme setting yet |
+| Terminal customization | **already upstream** — the Studio links to Settings → Terminal rather than duplicating it |
+| Chat appearance | **already upstream** — chat text size, bubbles and wallpapers live in Appearance and Themes |
+
+All of them are applied at one place, `ThemeManager.colors`, so a change repaints every screen, and they persist across
+restarts (they load in `AntiGemApplication`).
+
+**The honest gap:** reduced motion and animation speed are stored and exposed as
+`AntiagyStudio.motionDurationScale`, but the animations already written across the app use their own durations, so
+flipping the switch does not yet slow or stop them. Wiring that needs each animation call site to read the multiplier —
+a mechanical change across many screens that has to be done with a compiler in the loop. Until then, Android's own
+"Remove animations" accessibility setting still disables them, which the app already honours.
 
 ### 3. The UI redesign is not done
 

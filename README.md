@@ -126,7 +126,11 @@ If you install the *full* environment from a hosted rootfs, run `pkg reinstall t
 
 Settings holds the appearance and behaviour controls: light/dark/AMOLED themes and accent colours, wallpapers and glass intensity, animation and reduced-motion settings, chat bubble and editor themes, terminal theme, font and font size, scrollback, navigation layout, haptics and widget appearance. Choices persist across restarts.
 
-> **Scope note:** the upstream app already ships a full settings surface. The dedicated **Settings → Antiagy Studio** page that the project brief describes (one page collecting every appearance option, with custom splash and app-icon styles) is planned for the next pass and is **not** in this release. See [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md).
+**Settings → Antiagy Studio** (added by Antiagy) collects the appearance controls that upstream spread out, and adds
+three of its own: **AMOLED black**, a **custom accent colour** and **glass intensity**. Reduced motion and animation
+speed are there too, but they are only stored for now — see
+[KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md#2-antiagy-studio-is-built-but-two-of-its-switches-are-not-wired-through-yet)
+for exactly what is and is not wired through.
 
 ## Privacy
 
