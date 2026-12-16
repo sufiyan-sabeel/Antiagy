@@ -127,7 +127,7 @@ internal fun AntiagyStudioScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .toggleRowSemantics(AntiagyStudio.amoled) { AntiagyStudio.setAmoled(it) },
+                        .toggleRowSemantics(AntiagyStudio.amoled, onCheckedChange = { AntiagyStudio.setAmoled(it) }),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -262,7 +262,7 @@ internal fun AntiagyStudioScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .toggleRowSemantics(AntiagyStudio.reducedMotion) { AntiagyStudio.setReducedMotion(it) },
+                        .toggleRowSemantics(AntiagyStudio.reducedMotion, onCheckedChange = { AntiagyStudio.setReducedMotion(it) }),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
