@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,8 @@ import ai.antigem.ui.settings.search.SearchableSetting
  */
 @Composable
 internal fun AntiagyStudioScreen(
+    themeMode: String,
+    onSetThemeMode: (String) -> Unit,
     cardBg: Color,
     cardBorder: BorderStroke,
     onOpenAppearance: () -> Unit,
@@ -62,6 +65,58 @@ internal fun AntiagyStudioScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // ---------------------------------------------------------------- light / dark / system
+        StudioCard(cardBg, cardBorder) {
+            SearchableSetting(
+                SettingsSection.STUDIO, L.settings.dialog.colorTheme,
+                hint = L.settings.dialog.appearanceSubtitle,
+                keywords = "light dark system auto theme mode"
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = L.settings.dialog.colorTheme,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        STUDIO_THEME_MODES.forEach { (mode, label) ->
+                            val selected = themeMode.equals(mode, ignoreCase = true)
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onSetThemeMode(mode) },
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else cardBg,
+                                border = BorderStroke(
+                                    1.5.dp,
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // ---------------------------------------------------------------- AMOLED
         StudioCard(cardBg, cardBorder) {
             SearchableSetting(
@@ -305,6 +360,16 @@ internal fun AntiagyStudioScreen(
         Spacer(modifier = Modifier.height(8.dp))
     }
 }
+
+/**
+ * The three theme modes the theme system already supports (Settings → Themes uses the same strings and setter), so
+ * this page drives the same state instead of a second one.
+ */
+private val STUDIO_THEME_MODES: List<Pair<String, String>> = listOf(
+    "SYSTEM" to L.settings.dialog.autoSystem,
+    "LIGHT" to L.settings.dialog.light,
+    "DARK" to L.settings.dialog.dark
+)
 
 /** Accent choices. Antiagy's own mint first, then a spread that stays readable on the graphite theme. */
 private val ACCENT_SWATCHES: List<Long> = listOf(

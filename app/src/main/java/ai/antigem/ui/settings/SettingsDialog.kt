@@ -809,6 +809,8 @@ fun SettingsDialog(
                     }
 
                     SettingsSection.STUDIO -> AntiagyStudioScreen(
+                        themeMode = themeMode,
+                        onSetThemeMode = onSetThemeMode,
                         cardBg = cardBg,
                         cardBorder = cardBorder,
                         onOpenAppearance = { currentSection = SettingsSection.APPEARANCE },
