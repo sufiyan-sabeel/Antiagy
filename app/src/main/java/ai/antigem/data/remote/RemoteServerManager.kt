@@ -667,7 +667,7 @@ object RemoteServerManager {
     }
 
     /**
-     * Connect to PC: the bridge on the PC belongs to AntiGem in VS Code. Only connect (SSH, tunnels, token) and check
+     * Connect to PC: the bridge on the PC belongs to Antiagy in VS Code. Only connect (SSH, tunnels, token) and check
      * that it answers; never install, start or stop anything there.
      */
     private suspend fun attachToPc() {
@@ -688,7 +688,7 @@ object RemoteServerManager {
                 LocalServerManager.publishRemoteStatus(LocalServerStatus.Running())
             } else {
                 LocalServerManager.publishRemoteStatus(LocalServerStatus.Error(
-                    "Connected to ${pc.pcName}, but AntiGem's bridge is not running there. Open VS Code with AntiGem on the PC " +
+                    "Connected to ${pc.pcName}, but Antiagy's bridge is not running there. Open VS Code with Antiagy on the PC " +
                         "(if it was stopped, press ▶ in its side bar), then tap Retry."
                 ))
             }

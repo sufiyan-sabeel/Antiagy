@@ -108,7 +108,7 @@ object VScreen {
     private val startLock = Mutex()
 
     @Volatile private var helper: IBinder? = null
-    /** Linked to death by the helper: when AntiGem dies, the helper releases the display and exits. */
+    /** Linked to death by the helper: when Antiagy dies, the helper releases the display and exits. */
     private val appToken = Binder()
     @Volatile private var pending: Pair<String, CompletableDeferred<IBinder>>? = null
     private var idleJob: Job? = null

@@ -129,7 +129,7 @@ private fun LocalInstallerState.isInstalling() =
         this is LocalInstallerState.Configuring || this is LocalInstallerState.Verifying
 
 /**
- * The setup's Linux step: how to install AntiGem's Linux (the full environment from GitHub or Hugging Face, a minimal
+ * The setup's Linux step: how to install Antiagy's Linux (the full environment from GitHub or Hugging Face, a minimal
  * base, a ZIP file, or the Ubuntu chroot on rooted phones), its progress, and the result.
  *
  * Skipping is only offered before the install starts (and after it failed): while it installs the page has no buttons

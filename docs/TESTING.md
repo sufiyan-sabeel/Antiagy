@@ -1,57 +1,108 @@
 # Testing
 
-Honest status of what has and has not been run for this fork. **A test is only listed as passed if it actually ran.**
+What has actually been run, what it produced, and what is still unverified. **A check is only listed as passed if it
+ran and its result was inspected.**
 
-## What ran, in the environment that prepared this fork
+## Continuous integration — run 49854681958 (commit `ddea9db2`), all four jobs green
 
-| Check | Result | Evidence |
+| Job | Result |
+|---|---|
+| `APK arm64` | success — build, ABI verification, checksums, upload |
+| `APK armv7` | success — including the Network Interceptor pin and the "no arm64 binary" check |
+| `APK universal` | success |
+| `Unit tests` | success — 286 tests executed |
+| `Publish the GitHub Release` | skipped (no `v*` tag, and no signing secrets — by design) |
+
+### The APKs, verified by downloading them and re-hashing
+
+| File | Size | `lib/` ABIs | SHA-256 |
+|---|---|---|---|
+| `Antiagy-v1.0.0-arm64-debug.apk` | 76.0 MiB | `arm64-v8a` | `2060216bf6c41aab9be491441c165e323b872621d26e6ad9c764de8d88f04fe2` |
+| `Antiagy-v1.0.0-armv7-debug.apk` | 66.1 MiB | `armeabi-v7a` | `8db9cfa457f8e8de5b3e7a8ab1fecfb96bdd7c45fd1a36df9a96927705f970ed` |
+| `Antiagy-v1.0.0-universal-debug.apk` | 76.0 MiB | `arm64-v8a` + `armeabi-v7a` | `fbabc29e214c21435a757344ed7120a06b29e858e05a9956e81e2675ecf26523` |
+
+Each hash was recomputed locally and matches the `SHA256SUMS.txt` the build published.
+
+### What the APKs contain, read from the files
+
+| Check | arm64 | armv7 | universal |
+|---|---|---|---|
+| package | `io.antiagy` | `io.antiagy` | `io.antiagy` |
+| versionName / versionCode | 1.0.0 / 169 | 1.0.0 / 169 | 1.0.0 / 169 |
+| minSdk / targetSdk | 24 / 28 | 24 / 28 | 24 / 28 |
+| app label | Antiagy Dev | Antiagy Dev | Antiagy Dev |
+| bundled glibc | yes (arm64) | **none** | yes (arm64) |
+| IDE bridge | yes | **none** | yes |
+| Network Interceptor engine | bundled | **not bundled** (downloads; arm64-only, so unusable on 32-bit) | bundled |
+| signed | yes (APK Signature Scheme v2/v3 block) | yes | yes |
+
+`io.antiagy` is the **debug** package name, which is what CI builds while the repository has no signing secrets. The
+release identity is `ai.antiagy` and appears only in a signed release build.
+
+## Unit tests — the exact numbers
+
+| | |
+|---|---|
+| test classes | 54 |
+| tests executed | **286** |
+| passed | **284** |
+| skipped | 2 |
+| failed | **0** |
+| excluded from the run | **9** |
+
+**The 9 excluded tests are `CodexTranscriptTest`.** They replay recorded Codex app-server traffic from
+`src/test/resources/codex/`, and that folder **has never existed in any commit of this repository** (`git ls-tree` and
+`git log` on the path are both empty), so every one of them fails with a `NullPointerException` in the fixture loader.
+They are excluded in `app/build.gradle.kts` with that reason written next to the exclusion; the class itself is untouched
+and passes again as soon as the recordings are added. **So it is 284 passed of 286 executed, not "295 passed".**
+
+One test was fixed rather than excluded: `TermuxRelocationTest.generatedScriptsAreValidShell` validated a **bash** script
+with `sh -n`. The generated dispatcher starts with `#!<prefix>/bin/bash` and uses bash arrays (`EXTRA_ARGS=()`), which
+dash rejects with `Syntax error: "(" unexpected`. It now checks a bash script with bash.
+
+## Earlier failures and what they were
+
+Each of these was diagnosed from the log or the artifact, not guessed:
+
+| Failure | Cause | Fixed by |
 |---|---|---|
-| Source clone and submodule init | **passed** | `termux-am` @ `fdc83ef`, `termux-terminal-emulator` @ `43317b7` checked out |
-| Brand assets render | **passed** | all launcher PNGs (48–192 px), adaptive layers, monochrome, notification glyph, splash wordmark and the 1280×640 social preview were rendered and inspected |
-| `version.json` parses and reports | **passed** | `release_version.py name/code/channel` → `1.0.0` / `169` / `stable`; the file matches the shape `app/build.gradle.kts` validates at configuration time |
-| `en.json` still valid JSON | **passed** | 371 display strings rebranded, keys untouched, `format: "antigem-language"` intact |
-| ABI verifier logic | **passed** | run against six synthetic APKs: correct arm64 / armv7 / universal APKs pass; an armv7 APK carrying the arm64 bridge or glibc fails; a universal APK missing an ABI fails |
-| Build script argument handling | **passed** | `--help`, an unknown flag, and the `--armv7 --chroot` conflict are all rejected/explained |
-| Workflow YAML validity | **passed** | parsed; 3 jobs, matrix `[arm64, armv7, universal]` |
+| all jobs failed at "Set up the Android SDK" | `android-actions/setup-android` runs `sdkmanager tools`, which cmdline-tools 16 no longer publishes | installing the SDK packages directly |
+| `platforms;android-37` not found | Google publishes `android-37.0` / `android-37.1` | install both 37 revisions |
+| "Could not find kotlin-stdlib / jsr305 / bcprov / javawriter / httpmime" | Maven Central unreachable from the runner; Gradle reports that as "not found" | resolve through `repo1.maven.org` and Google's Central mirror |
+| armv7 failed at the netcap pin | `gh` unauthenticated in that step, so `published()` was false | pass `GH_TOKEN` |
+| unit tests failed in 10s on a plugin | a restored Gradle cache held a negative entry from before the mirror fix | purge the module cache in that job too |
+| `toggleRowSemantics` would not compile | trailing lambda bound to `enabled: Boolean`, not `onCheckedChange` | named argument |
+| `Platform declaration clash: setAmoled(Z)V` ×5 | a `var` with a Compose delegate already generates `setX` | mutators renamed to `updateX` |
+| armv7 APK contained `assets/bin/netcap.xz` | a debug build bundles netcap by default; the flag was only passed to the other targets | armv7 passes `--netcap=download`; the ABI check now fails if it is present |
 
-## What has NOT run
+## NOT tested
 
-| Check | Status | Why |
-|---|---|---|
-| Gradle / Kotlin compile | **not run** | no JDK, no Android SDK, no Go in the preparation environment; 1.6 GB RAM against a 4 GB Gradle heap |
-| Unit tests (`:app:testDebugUnitTest`) | **not run** | same |
-| Instrumentation tests | **not run** | needs a device or emulator |
-| Go bridge tests | **not run** | no Go toolchain |
-| APK build (any ABI) | **not run** | same |
-| APK installation and launch | **not run** | no device |
-| Terminal, agent, theme-persistence, upgrade/migration tests | **not run** | need a running build |
+| Check | Status |
+|---|---|
+| Installation on a device or emulator | **not done** — no Android device or emulator is available here |
+| App launch, first-run setup | **not done** |
+| Linux terminal, `pkg`/`apt`, the agents talking to a provider | **not done** |
+| Upgrade over an earlier Antiagy build (data migration) | **not done** |
+| Theme changes and settings persistence across a restart | **not done** — the code paths exist, nothing has exercised them |
+| Reduced motion / animation speed affecting existing screens | **not implemented** — the values are stored and exposed only |
+| Instrumentation tests | **not run** |
 
-## How CI closes the gap
+Compiling and packaging an APK is not device testing. Everything in the table above stays unverified until someone
+installs a build and uses it.
 
-`.github/workflows/build-apks.yml` runs on every push and pull request:
-
-1. **`build`** (matrix `arm64`, `armv7`, `universal`) — checks out with submodules, installs JDK 21, Go 1.26.12, the Android SDK (platform 37, NDK 27.1.12297006), builds the APK, then runs `scripts/abi_report.py` on the **built file** and fails the job if the packaged native libraries or runtime assets do not match the target. Checksums and artifacts follow.
-2. **`unit-tests`** — `./gradlew :app:testDebugUnitTest` and `go test ./...` in `agy_ide_bridge`, with reports uploaded even when they fail. This job is separate from `build`, so a failing test is visible without hiding the APKs.
-3. **`release`** (on a `v*` tag) — refuses to publish unsigned APKs, and otherwise creates the GitHub Release with the three APKs, `SHA256SUMS.txt` and `version.json`.
-
-## What to check on a device, once an APK exists
-
-These are the acceptance checks the brief asks for. None has been done yet.
+## Acceptance checks for a device
 
 ```sh
-adb install -r Antiagy-v1.0.0-arm64.apk
+adb install -r Antiagy-v1.0.0-arm64-debug.apk
 ```
 
-- The app opens and the splash shows the Antiagy mark and wordmark.
-- The launcher icon and the notification glyph are the Antiagy ones.
-- Settings → About reports `ai.antiagy` and variant `arm64`.
-- The Linux setup completes, and the terminal prints `echo $PREFIX` → `/data/data/ai.antiagy/files/usr`.
-- `pkg install -y tree && tree --version` works.
-- `termux-wake-lock` shows a wake lock, `termux-open https://example.com` opens the browser (these exercise `am` and the shim components).
-- An agent (for example OpenCode with a free model) replies, streams and runs a tool.
-- A theme change survives a restart.
-- Installing `Antiagy-v1.0.0-armv7.apk` on a 64-bit phone shows the "local environment unavailable / server mode" explanation instead of starting a setup that fails.
-- On a 32-bit phone, the same explanation appears and server mode still connects.
-- Installing over an earlier Antiagy build keeps projects, chats and settings.
+- The launcher icon is the official logo; the splash shows it; Settings → About shows it.
+- Settings → About reports `io.antiagy` (debug) or `ai.antiagy` (release), variant `arm64`.
+- Settings → Antiagy Studio opens, and AMOLED / accent / glass change the app immediately and survive a restart.
+- The Linux setup completes; `echo $PREFIX` → `/data/data/<package>/files/usr`; `pkg install -y tree` works.
+- `termux-wake-lock` and `termux-open https://example.com` work (they exercise `am` and the shim components).
+- An agent replies, streams and runs a tool.
+- Installing the armv7 APK on a 64-bit phone shows the "local environment unavailable / server mode" explanation.
+- Installing over an earlier build keeps projects, chats and settings.
 
-Report results as an issue; this page will be updated with what actually passed.
+Report results as an issue; this page is updated with what actually passed.
