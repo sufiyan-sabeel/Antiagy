@@ -3,7 +3,7 @@ package ai.antigem.ui.components
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The user-message marker counts the context blocks AntiGem added to a sent prompt (a plain search, no regex). */
+/** The user-message marker counts the context blocks Antiagy added to a sent prompt (a plain search, no regex). */
 class ContextBlocksTest {
 
     @Test
