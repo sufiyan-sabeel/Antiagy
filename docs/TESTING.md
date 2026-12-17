@@ -3,23 +3,23 @@
 What has actually been run, what it produced, and what is still unverified. **A check is only listed as passed if it
 ran and its result was inspected.**
 
-## Continuous integration — run 49854681958 (commit `ddea9db2`), all four jobs green
+## Continuous integration — run 50076632600 (commit `96c640f3`), all four jobs green
 
 | Job | Result |
 |---|---|
 | `APK arm64` | success — build, ABI verification, checksums, upload |
 | `APK armv7` | success — including the Network Interceptor pin and the "no arm64 binary" check |
 | `APK universal` | success |
-| `Unit tests` | success — 286 tests executed |
+| `Unit tests` | success — 286 executed, 284 passed, 2 skipped, 0 failed |
 | `Publish the GitHub Release` | skipped (no `v*` tag, and no signing secrets — by design) |
 
 ### The APKs, verified by downloading them and re-hashing
 
 | File | Size | `lib/` ABIs | SHA-256 |
 |---|---|---|---|
-| `Antiagy-v1.0.0-arm64-debug.apk` | 76.0 MiB | `arm64-v8a` | `2060216bf6c41aab9be491441c165e323b872621d26e6ad9c764de8d88f04fe2` |
-| `Antiagy-v1.0.0-armv7-debug.apk` | 66.1 MiB | `armeabi-v7a` | `8db9cfa457f8e8de5b3e7a8ab1fecfb96bdd7c45fd1a36df9a96927705f970ed` |
-| `Antiagy-v1.0.0-universal-debug.apk` | 76.0 MiB | `arm64-v8a` + `armeabi-v7a` | `fbabc29e214c21435a757344ed7120a06b29e858e05a9956e81e2675ecf26523` |
+| `Antiagy-v1.0.0-arm64-debug.apk` | 76.0 MiB | `arm64-v8a` | `236613cbcc95d06ef34beb013d4c1d54d9034f3a462f854f1cba1c201aa8eb14` |
+| `Antiagy-v1.0.0-armv7-debug.apk` | 66.1 MiB | `armeabi-v7a` | `9036f6555fe6e1de8d12fb24e5f9fab59a072cdd303c3c3e3bbd3dd6d4b2f4c3` |
+| `Antiagy-v1.0.0-universal-debug.apk` | 76.0 MiB | `arm64-v8a` + `armeabi-v7a` | `ea24dd2fa6c6be51fe392570faae16da369ae2379147186309531ccbd2425e3b` |
 
 Each hash was recomputed locally and matches the `SHA256SUMS.txt` the build published.
 
